@@ -2,7 +2,7 @@ require 'redmine'
 require 'casclient'
 require 'casclient/frameworks/rails/filter'
 
-module RedmineRubyCas
+module RedmineRubycas
   extend self
 
   def plugin

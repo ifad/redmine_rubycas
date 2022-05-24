@@ -1,6 +1,6 @@
-require 'redmine_rubycas'
-require 'account_controller_patch'
-require 'setting_model_patch'
+require_relative './lib/redmine_rubycas'
+require_relative './lib/account_controller_patch'
+require_relative './lib/setting_model_patch'
 
 Redmine::Plugin.register :redmine_rubycas do
   name 'Redmine RubyCAS plugin'
@@ -14,7 +14,7 @@ Redmine::Plugin.register :redmine_rubycas do
 
   menu(:account_menu, :login_without_cas, { :controller => "account", :action => "login_without_cas" },
     :caption => :login_without_cas, :after => :login,
-    :if => Proc.new { RedmineRubyCas.enabled? && RedmineRubyCas.setting("maintain_standard_login") == "true" && !User.current.logged? })
+    :if => Proc.new { RedmineRubycas.enabled? && RedmineRubycas.setting("maintain_standard_login") == "true" && !User.current.logged? })
 
   settings(:partial => 'settings/redmine_rubycas_settings', :default => {
     # plugin settings
@@ -22,10 +22,10 @@ Redmine::Plugin.register :redmine_rubycas do
     :maintain_standard_login => true,
     :auto_create_users => false,
     :auto_update_users => false,
-    :auto_user_attributes_map => 'firstname=firstName&lastname=lastName&mail=mail',
+    :auto_user_attributes_map => 'firstname=givenName&lastname=sn&mail=mail',
     :logout_of_cas_on_logout => true,
     # cas client config settings
-    :base_url => "https://cas.yourcasserver.com",
+    :base_url => "https://login.ifad.org",
     :login_url => nil,
     :logout_url => nil,
     :validate_url => nil,
@@ -34,12 +34,14 @@ Redmine::Plugin.register :redmine_rubycas do
   })
 end
 
-ActiveSupport::Reloader.to_prepare do
-
+activator = Proc.new do
   require_dependency 'account_controller'
   require_dependency 'setting'
   AccountController.prepend(AccountControllerPatch)
   Setting.send(:include, SettingModelPatch)
 
-  RedmineRubyCas.configure!
+  RedmineRubycas.configure!
 end
+
+Rails.application.config.after_initialize(&activator)
+Rails.application.config.to_prepare(&activator)
