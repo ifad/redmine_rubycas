@@ -9,7 +9,7 @@ module SettingModelPatch
   module InstanceMethods
     def reconfigure_plugin_redmine_rubycas
       if name == 'plugin_redmine_rubycas'
-        RedmineRubyCas.configure!
+        RedmineRubycas.configure!
       end
     end
   end
