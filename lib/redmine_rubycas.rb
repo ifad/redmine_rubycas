@@ -1,8 +1,7 @@
-require 'redmine'
 require 'casclient'
 require 'casclient/frameworks/rails/filter'
 
-module RedmineRubyCas
+module RedmineRubycas
   extend self
 
   def plugin
@@ -10,56 +9,50 @@ module RedmineRubyCas
   end
 
   def settings
-    if ActiveRecord::Base.connection.table_exists?(:settings) && self.plugin && Setting.plugin_redmine_rubycas
-      Setting.plugin_redmine_rubycas
-    else
-      plugin.settings[:default]
-    end
+    saved = Setting.plugin_redmine_rubycas if Setting.table_exists?
+    plugin.settings[:default].with_indifferent_access.merge(saved || {})
   end
 
   def setting(name)
-    settings && settings.has_key?(name) && settings[name] || nil
+    settings[name]
+  end
+
+  def flag?(name)
+    setting(name).to_s == 'true'
   end
 
   def enabled?
-    setting("enabled") == "true"
+    flag?(:enabled)
   end
 
   def configure!
-    if enabled?
-      CASClient::Frameworks::Rails::Filter.configure(
-        :cas_base_url => setting("base_url"),
-        :login_url => setting("login_url").blank? ? nil : setting("login_url"),
-        :logout_url => setting("logout_url").blank? ? nil : setting("logout_url"),
-        :validate_url => setting("validate_url").blank? ? nil : setting("validate_url"),
-        :username_session_key => setting("username_session_key"),
-        :extra_attributes_session_key => setting("extra_attributes_session_key"),
-        :logger => Rails.logger
-      )
-    end
+    return unless enabled?
+
+    config = settings
+    CASClient::Frameworks::Rails::Filter.configure(
+      cas_base_url: config[:base_url],
+      login_url: config[:login_url].presence,
+      logout_url: config[:logout_url].presence,
+      validate_url: config[:validate_url].presence,
+      username_session_key: config[:username_session_key],
+      extra_attributes_session_key: config[:extra_attributes_session_key],
+      logger: Rails.logger
+    )
   end
 
   def extra_attributes_map
-    attrs = {}
-    setting("auto_user_attributes_map").scan(/((\w+)=(\w+))&?/) do |match|
-      redmineAttr = match[1]
-      casAttr = match[2]
-      attrs[casAttr] = redmineAttr
-    end
-    attrs
+    setting(:auto_user_attributes_map).to_s.scan(/(\w+)=(\w+)/).to_h { |attr, key| [key, attr] }
   end
 
   def user_extra_attributes_from_session(session)
-    attrs = {}
+    extra_attributes = session[setting(:extra_attributes_session_key)] || {}
     map = extra_attributes_map
-    if extra_attributes = session[:"#{setting("extra_attributes_session_key")}"]
-      extra_attributes.each_pair do |key, val|
-        mapped_key = map[key]
-        if mapped_key && User.attribute_method?(mapped_key)
-          attrs[mapped_key] = (val.is_a? Array) ? val.first : val
-        end
-      end
+    extra_attributes.each_with_object({}) do |(key, value), attrs|
+      attr = map[key.to_s]
+      # Redmine stores mail in an associated EmailAddress.
+      next unless attr && (attr == 'mail' || User.attribute_method?(attr))
+
+      attrs[attr] = value.is_a?(Array) ? value.first : value
     end
-    attrs
   end
 end
