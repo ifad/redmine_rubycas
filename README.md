@@ -1,16 +1,23 @@
 # Redmine RubyCAS
 
-A Plugin for Redmine 2 that utilizes the RubyCAS Client for CAS authentication.
+CAS authentication for Redmine using the RubyCAS client.
 
 ## Install
 
-1. Follow the instructions here: http://www.redmine.org/projects/redmine/wiki/Plugins
-2. Be sure to run: `bundle install`
-3. Go to Administration > Plugins > Configure
+1. Install the plugin in `plugins/redmine_rubycas`.
+2. Run `bundle install` from the Redmine root and restart Redmine.
+3. Open **Administration > Plugins > Redmine RubyCAS > Configure**.
+4. Set the CAS base URL for your server and enable the plugin.
 
-## Support
+## Compatibility and testing
 
-Tested against Redmine 2.2.2 and Ruby 1.9.3.
+The plugin uses Redmine's Zeitwerk loader. The Rails 7 target is Redmine 6.
+Run these checks from the Redmine root with a test database configured.
+
+```sh
+RAILS_ENV=test bundle exec rake zeitwerk:check
+RAILS_ENV=test bundle exec rake redmine:plugins:test NAME=redmine_rubycas
+```
 
 ## License
 
